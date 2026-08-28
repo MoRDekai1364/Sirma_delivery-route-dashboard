@@ -16,6 +16,10 @@
 | Bonus: hard time-window constraints | Done — `enforce_time_windows` wired into `POST /routes/plan` and `POST /routes/urgent-order`; infeasible stops merged into `unserved` |
 | Bonus: real distances via routing API | Done — `distance.py` queries OSRM `/table` and `/route`, falls back to Euclidean on failure/timeout |
 | Bonus: re-planning on urgent new order | Done — `POST /routes/urgent-order` inserts an order and re-optimizes only the affected vehicle's route |
+| Pickup depots + precedence-constrained routing | Done — `routing.py` builds pickup+delivery node pairs per order, NN/2-opt respects pickup-before-delivery |
+| Route lifecycle (draft → active → completed) | Done — `POST /routes/{id}/activate`; `RouteStop.completed` tracked per stop, route auto-completes when all stops done |
+| Stop completion tracking | Done — `POST /routes/{id}/stops/{stop_id}/complete` |
+| Insert stop into active route | Done — `POST /routes/{id}/insert-stop` rebuilds only the uncompleted tail of the route |
 
 ---
 

@@ -9,6 +9,7 @@ class OrderBase(BaseModel):
     volume: float
     time_window_start: Optional[time] = None
     time_window_end: Optional[time] = None
+    pickup_depot_id: Optional[int] = None
 
 
 class OrderCreate(OrderBase):
@@ -19,6 +20,8 @@ class OrderOut(OrderBase):
     id: int
     status: str
     created_at: datetime
+    pickup_depot_x: Optional[float] = None
+    pickup_depot_y: Optional[float] = None
 
     class Config:
         from_attributes = True
@@ -46,6 +49,23 @@ class VehicleOut(VehicleBase):
         from_attributes = True
 
 
+class DepotBase(BaseModel):
+    name: str
+    x: float
+    y: float
+
+
+class DepotCreate(DepotBase):
+    pass
+
+
+class DepotOut(DepotBase):
+    id: int
+
+    class Config:
+        from_attributes = True
+
+
 class OrderImportResult(BaseModel):
     created: int
     rejected: List[dict]
@@ -54,8 +74,10 @@ class OrderImportResult(BaseModel):
 class RouteStopOut(BaseModel):
     id: int
     order_id: int
+    stop_type: str
     sequence: int
     locked: bool
+    completed: bool
 
     class Config:
         from_attributes = True

@@ -44,6 +44,43 @@ def copy_log_to_project(source_dir):
         return None
 
 
+BULGARIA_BOUNDS = {"lonMin": 22.3, "lonMax": 28.6, "latMin": 41.2, "latMax": 44.2}
+
+READY_DEPOTS = [
+    {"name": "Sofia Central", "lat": 42.6977, "lon": 23.3219},
+    {"name": "Plovdiv Hub", "lat": 42.1354, "lon": 24.7453},
+    {"name": "Varna Port", "lat": 43.2141, "lon": 27.9147},
+    {"name": "Burgas East", "lat": 42.5048, "lon": 27.4626},
+    {"name": "Ruse North", "lat": 43.8564, "lon": 25.9704},
+    {"name": "Stara Zagora Depot", "lat": 42.4258, "lon": 25.6345},
+]
+
+
+def latlon_to_xy(lat, lon):
+    x = (lon - BULGARIA_BOUNDS["lonMin"]) / (BULGARIA_BOUNDS["lonMax"] - BULGARIA_BOUNDS["lonMin"]) * 100
+    y = (lat - BULGARIA_BOUNDS["latMin"]) / (BULGARIA_BOUNDS["latMax"] - BULGARIA_BOUNDS["latMin"]) * 100
+    return round(x, 2), round(y, 2)
+
+
+def seed_depots(db):
+    logger.info(f"Seeding {len(READY_DEPOTS)} depots")
+    depots = []
+    try:
+        for i, d in enumerate(READY_DEPOTS):
+            x, y = latlon_to_xy(d["lat"], d["lon"])
+            depot = models.Depot(name=d["name"], x=x, y=y)
+            db.add(depot)
+            depots.append(depot)
+            print_progress(i + 1, len(READY_DEPOTS), prefix="Depots")
+        db.commit()
+        logger.info(f"Successfully seeded {len(READY_DEPOTS)} depots")
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Depot seeding failed: {e}")
+        raise
+    return depots
+
+
 def seed_orders(db, count):
     logger.info(f"Seeding {count} orders")
     orders = []
@@ -70,13 +107,15 @@ def seed_orders(db, count):
 def seed_vehicles(db, count):
     logger.info(f"Seeding {count} vehicles")
     vehicles = []
+    depots = db.query(models.Depot).all()
     try:
         for i in range(count):
+            depot = random.choice(depots) if depots else None
             vehicle = models.Vehicle(
                 name=f"Vehicle-{i + 1}",
                 capacity=round(random.uniform(50, 150), 2),
-                depot_x=random.randint(0, MAP_SIZE // GRID_STEP) * GRID_STEP,
-                depot_y=random.randint(0, MAP_SIZE // GRID_STEP) * GRID_STEP,
+                depot_x=depot.x if depot else random.randint(0, MAP_SIZE // GRID_STEP) * GRID_STEP,
+                depot_y=depot.y if depot else random.randint(0, MAP_SIZE // GRID_STEP) * GRID_STEP,
                 active=True,
             )
             db.add(vehicle)
@@ -99,8 +138,18 @@ def main():
     db = SessionLocal()
 
     try:
-        seed_orders(db, ORDER_COUNT)
-        seed_vehicles(db, VEHICLE_COUNT)
+        if db.query(models.Depot).count() == 0:
+            seed_depots(db)
+        else:
+            logger.info("Depots already exist, skipping depot seeding")
+        if db.query(models.Order).count() == 0:
+            seed_orders(db, ORDER_COUNT)
+        else:
+            logger.info("Orders already exist, skipping order seeding")
+        if db.query(models.Vehicle).count() == 0:
+            seed_vehicles(db, VEHICLE_COUNT)
+        else:
+            logger.info("Vehicles already exist, skipping vehicle seeding")
         logger.info("Seeding completed successfully")
     except Exception as e:
         logger.error(f"Seeding failed: {e}")

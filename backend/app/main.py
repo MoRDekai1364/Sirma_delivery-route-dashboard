@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from database import Base, engine
-from routers import orders, vehicles, routes
+from routers import orders, vehicles, routes, depots
 
 Base.metadata.create_all(bind=engine)
 
@@ -21,6 +21,7 @@ app.add_middleware(
 app.include_router(orders.router)
 app.include_router(vehicles.router)
 app.include_router(routes.router)
+app.include_router(depots.router)
 
 
 @app.get("/")

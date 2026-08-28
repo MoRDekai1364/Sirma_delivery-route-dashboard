@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import MapView from "./components/MapView/MapView.jsx";
 import OrderForm from "./components/OrderForm/OrderForm.jsx";
 import VehicleForm from "./components/VehicleForm/VehicleForm.jsx";
@@ -6,18 +6,62 @@ import MetricsPanel from "./components/MetricsPanel/MetricsPanel.jsx";
 
 function App() {
   const [routes, setRoutes] = useState([]);
+  const [allRoutes, setAllRoutes] = useState([]);
   const [vehicles, setVehicles] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
+  const [pickMode, setPickMode] = useState(null);
+  const [pickedPoint, setPickedPoint] = useState(null);
+
+  const handleMapPick = (x, y) => {
+    setPickedPoint({ x, y });
+  };
+
+  const clearPick = () => {
+    setPickMode(null);
+    setPickedPoint(null);
+  };
+
+  useEffect(() => {
+    refreshData();
+  }, []);
 
   const refreshData = async () => {
-    const [vehiclesRes, ordersRes] = await Promise.all([
+    const [vehiclesRes, ordersRes, allRoutesRes] = await Promise.all([
       fetch("/api/vehicles/"),
       fetch("/api/orders/"),
+      fetch("/api/routes/"),
     ]);
     if (vehiclesRes.ok) setVehicles(await vehiclesRes.json());
     if (ordersRes.ok) setOrders(await ordersRes.json());
+    if (allRoutesRes.ok) setAllRoutes(await allRoutesRes.json());
+  };
+
+  const handleActivateRoute = async (routeId) => {
+    try {
+      const res = await fetch(`/api/routes/${routeId}/activate`, { method: "POST" });
+      if (!res.ok) throw new Error(`Activate failed: ${res.status}`);
+      const allRoutesRes = await fetch("/api/routes/");
+      if (allRoutesRes.ok) setAllRoutes(await allRoutesRes.json());
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleStopComplete = async (routeId, stopId) => {
+    try {
+      const res = await fetch(`/api/routes/${routeId}/stops/${stopId}/complete`, { method: "POST" });
+      if (!res.ok) return;
+      const allRoutesRes = await fetch("/api/routes/");
+      if (allRoutesRes.ok) setAllRoutes(await allRoutesRes.json());
+      const ordersRes = await fetch("/api/orders/");
+      if (ordersRes.ok) setOrders(await ordersRes.json());
+    } catch {
+      // stop completion is best-effort; a missed tick will retry on the next animation frame
+    }
   };
 
   const handlePlanRoutes = async () => {
@@ -38,6 +82,9 @@ function App() {
       const vehiclesData = await vehiclesRes.json();
       const ordersData = await ordersRes.json();
 
+      const allRoutesRes = await fetch("/api/routes/");
+      if (allRoutesRes.ok) setAllRoutes(await allRoutesRes.json());
+
       setRoutes(planData);
       setVehicles(vehiclesData);
       setOrders(ordersData);
@@ -49,26 +96,135 @@ function App() {
   };
 
   return (
-    <div style={{ fontFamily: "sans-serif", padding: "24px" }}>
-      <h1>Delivery Route Optimization Dashboard</h1>
+    <div className={darkMode ? "dark" : ""}>
+      <div className="relative h-screen w-screen overflow-hidden bg-gray-100 dark:bg-gray-900">
+        {/* Full-bleed map */}
+        <div className="absolute inset-0">
+          <MapView
+            routes={routes}
+            allRoutes={allRoutes}
+            vehicles={vehicles}
+            orders={orders}
+            pickMode={pickMode}
+            onMapPick={handleMapPick}
+            onStopComplete={handleStopComplete}
+          />
+        </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "16px" }}>
-        <OrderForm onOrderCreated={refreshData} />
-        <VehicleForm onVehicleCreated={refreshData} />
-      </div>
+        {/* Top bar */}
+        <div className="absolute top-0 left-0 right-0 z-[1000] flex items-center justify-between p-4 pointer-events-none">
+          <div className="flex items-center gap-3 pointer-events-auto">
+            <button
+              onClick={() => setPanelOpen((o) => !o)}
+              className="flex h-10 w-10 items-center justify-center rounded-lg bg-white dark:bg-gray-800 shadow-md text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+              title={panelOpen ? "Collapse panel" : "Expand panel"}
+            >
+              ☰
+            </button>
+            <h1 className="rounded-lg bg-white/90 dark:bg-gray-800/90 px-4 py-2 text-lg font-semibold text-gray-800 dark:text-gray-100 shadow-md backdrop-blur">
+              Delivery Route Optimization
+            </h1>
+          </div>
 
-      <button onClick={handlePlanRoutes} disabled={loading}>
-        {loading ? "Planning..." : "Plan Routes"}
-      </button>
+          <button
+            onClick={() => setDarkMode((d) => !d)}
+            className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-lg bg-white dark:bg-gray-800 shadow-md text-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+            title="Toggle dark mode"
+          >
+            {darkMode ? "☀️" : "🌙"}
+          </button>
+        </div>
 
-      {error && <p style={{ color: "red" }}>{error}</p>}
+        {/* Slide-out panel */}
+        <div
+          className={`absolute top-0 left-0 z-[999] h-full w-80 transform bg-white dark:bg-gray-800 shadow-xl transition-transform duration-300 ease-in-out ${
+            panelOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <div className="flex h-full flex-col overflow-y-auto pt-20 pb-4 px-4">
+            {/* Orders section */}
+            <section className="mb-5">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                Orders
+              </h2>
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                <OrderForm
+                  onOrderCreated={refreshData}
+                  pickActive={pickMode === "order"}
+                  pickedPoint={pickMode === "order" ? pickedPoint : null}
+                  onStartPick={() => { setPickMode("order"); setPickedPoint(null); }}
+                  onPickConsumed={clearPick}
+                />
+              </div>
+            </section>
 
-      <div style={{ marginTop: "24px" }}>
-        <MapView routes={routes} vehicles={vehicles} orders={orders} />
-      </div>
+            {/* Fleet section */}
+            <section className="mb-5">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                Fleet
+              </h2>
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                <VehicleForm
+                  onVehicleCreated={refreshData}
+                  pickActive={pickMode === "depot"}
+                  pickedPoint={pickMode === "depot" ? pickedPoint : null}
+                  onStartPick={() => { setPickMode("depot"); setPickedPoint(null); }}
+                  onPickConsumed={clearPick}
+                />
+              </div>
+            </section>
 
-      <div style={{ marginTop: "24px" }}>
-        <MetricsPanel routes={routes} vehicles={vehicles} orders={orders} />
+            {/* Plan action */}
+            <section className="mb-5">
+              <button
+                onClick={handlePlanRoutes}
+                disabled={loading}
+                className="w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading ? "Planning…" : "▶ Plan Routes"}
+              </button>
+              {error && (
+                <p className="mt-2 text-xs text-red-500">{error}</p>
+              )}
+            </section>
+
+            {/* Route lifecycle section */}
+            <section className="mb-5">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                Routes
+              </h2>
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 flex flex-col gap-2">
+                {allRoutes.filter((r) => r.status === "draft").length === 0 && (
+                  <span className="text-xs text-gray-400 dark:text-gray-500">No draft routes to activate.</span>
+                )}
+                {allRoutes.filter((r) => r.status === "draft").map((r) => {
+                  const vehicle = vehicles.find((v) => v.id === r.vehicle_id);
+                  return (
+                    <div key={r.id} className="flex items-center justify-between text-sm text-gray-700 dark:text-gray-200">
+                      <span>{vehicle ? vehicle.name : `Vehicle ${r.vehicle_id}`} — {r.stops.length} stops</span>
+                      <button
+                        onClick={() => handleActivateRoute(r.id)}
+                        className="rounded bg-green-600 px-2 py-1 text-xs font-medium text-white hover:bg-green-700"
+                      >
+                        Activate
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Metrics section */}
+            <section className="mb-2">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                Metrics
+              </h2>
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 text-gray-800 dark:text-gray-100">
+                <MetricsPanel routes={routes} allRoutes={allRoutes} vehicles={vehicles} orders={orders} />
+              </div>
+            </section>
+          </div>
+        </div>
       </div>
     </div>
   );

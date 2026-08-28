@@ -14,9 +14,28 @@ class Order(Base):
     time_window_start = Column(Time, nullable=True)
     time_window_end = Column(Time, nullable=True)
     status = Column(String, default="pending")
+    pickup_depot_id = Column(Integer, ForeignKey("depots.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    pickup_depot = relationship("Depot")
     stops = relationship("RouteStop", back_populates="order")
+
+    @property
+    def pickup_depot_x(self):
+        return self.pickup_depot.x if self.pickup_depot else None
+
+    @property
+    def pickup_depot_y(self):
+        return self.pickup_depot.y if self.pickup_depot else None
+
+
+class Depot(Base):
+    __tablename__ = "depots"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    x = Column(Float, nullable=False)
+    y = Column(Float, nullable=False)
 
 
 class Vehicle(Base):
@@ -45,6 +64,8 @@ class Route(Base):
     status = Column(String, default="draft")
     geometry = Column(JSON, nullable=True)
 
+    # status: "draft" -> "active" -> "completed"
+
     vehicle = relationship("Vehicle", back_populates="routes")
     stops = relationship("RouteStop", back_populates="route", order_by="RouteStop.sequence")
 
@@ -55,8 +76,10 @@ class RouteStop(Base):
     id = Column(Integer, primary_key=True, index=True)
     route_id = Column(Integer, ForeignKey("routes.id"), nullable=False)
     order_id = Column(Integer, ForeignKey("orders.id"), nullable=False)
+    stop_type = Column(String, default="delivery")
     sequence = Column(Integer, nullable=False)
     locked = Column(Boolean, default=False)
+    completed = Column(Boolean, default=False)
 
     route = relationship("Route", back_populates="stops")
     order = relationship("Order", back_populates="stops")
