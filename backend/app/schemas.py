@@ -66,6 +66,10 @@ class DepotOut(DepotBase):
         from_attributes = True
 
 
+class AppSettingsUpdate(BaseModel):
+    settings: dict
+
+
 class OrderImportResult(BaseModel):
     created: int
     rejected: List[dict]

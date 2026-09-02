@@ -41,7 +41,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [panelOpen, setPanelOpen] = useState(true);
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem("darkMode") === "true");
   const [pickMode, setPickMode] = useState(null);
   const [pickedPoint, setPickedPoint] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -50,6 +50,55 @@ function App() {
   const [orderDraft, setOrderDraft] = useState(null);
   const [orderVariants, setOrderVariants] = useState([]);
   const [variantsOpen, setVariantsOpen] = useState(false);
+  const [addedOrderIds, setAddedOrderIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("addedOrderIds") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [addedVehicleIds, setAddedVehicleIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("addedVehicleIds") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [appSettings, setAppSettings] = useState({ seed_on_startup: "false" });
+
+  useEffect(() => {
+    localStorage.setItem("darkMode", String(darkMode));
+  }, [darkMode]);
+
+  useEffect(() => {
+    localStorage.setItem("addedOrderIds", JSON.stringify(addedOrderIds));
+  }, [addedOrderIds]);
+
+  useEffect(() => {
+    localStorage.setItem("addedVehicleIds", JSON.stringify(addedVehicleIds));
+  }, [addedVehicleIds]);
+
+  useEffect(() => {
+    fetch("/api/settings/")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data) setAppSettings(data); })
+      .catch(() => {});
+  }, []);
+
+  const handleSettingsChange = async (updates) => {
+    const merged = { ...appSettings, ...updates };
+    setAppSettings(merged);
+    try {
+      const res = await fetch("/api/settings/", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ settings: updates }),
+      });
+      if (res.ok) setAppSettings(await res.json());
+    } catch {
+      // best-effort; UI already reflects the intended value
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem("uiMode", mode);
@@ -122,8 +171,8 @@ function App() {
     }
   };
 
-  const ordersAdded = orders.length > 0;
-  const vehiclesAdded = vehicles.length > 0;
+  const ordersAdded = addedOrderIds.length > 0;
+  const vehiclesAdded = addedVehicleIds.length > 0;
 
   const isSimplified = mode === "simplified";
 
@@ -202,7 +251,10 @@ function App() {
                   {activeStep === 1 && (
                     <div className="mb-3 rounded-lg border border-gray-200 dark:border-gray-700 p-3 ml-9">
                       <OrderForm
-                        onOrderCreated={() => { refreshData(); }}
+                        onOrderCreated={(created) => {
+                          refreshData();
+                          if (created?.id) setAddedOrderIds((ids) => [...ids, created.id]);
+                        }}
                         onDraftChange={setOrderDraft}
                         pickActive={pickMode === "order"}
                         pickedPoint={pickMode === "order" ? pickedPoint : null}
@@ -222,7 +274,10 @@ function App() {
                   {activeStep === 2 && (
                     <div className="mb-3 rounded-lg border border-gray-200 dark:border-gray-700 p-3 ml-9">
                       <VehicleForm
-                        onVehicleCreated={refreshData}
+                        onVehicleCreated={(created) => {
+                          refreshData();
+                          if (created?.id) setAddedVehicleIds((ids) => [...ids, created.id]);
+                        }}
                         pickActive={pickMode === "depot"}
                         pickedPoint={pickMode === "depot" ? pickedPoint : null}
                         onStartPick={() => { setPickMode("depot"); setPickedPoint(null); }}
@@ -278,7 +333,10 @@ function App() {
                   </h2>
                   <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
                     <OrderForm
-                      onOrderCreated={refreshData}
+                      onOrderCreated={(created) => {
+                        refreshData();
+                        if (created?.id) setAddedOrderIds((ids) => [...ids, created.id]);
+                      }}
                       onDraftChange={setOrderDraft}
                       pickActive={pickMode === "order"}
                       pickedPoint={pickMode === "order" ? pickedPoint : null}
@@ -294,7 +352,10 @@ function App() {
                   </h2>
                   <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
                     <VehicleForm
-                      onVehicleCreated={refreshData}
+                      onVehicleCreated={(created) => {
+                        refreshData();
+                        if (created?.id) setAddedVehicleIds((ids) => [...ids, created.id]);
+                      }}
                       pickActive={pickMode === "depot"}
                       pickedPoint={pickMode === "depot" ? pickedPoint : null}
                       onStartPick={() => { setPickMode("depot"); setPickedPoint(null); }}
@@ -363,6 +424,8 @@ function App() {
           <SettingsModal
             mode={mode}
             onModeChange={setMode}
+            appSettings={appSettings}
+            onSettingsChange={handleSettingsChange}
             onClose={() => setSettingsOpen(false)}
           />
         )}

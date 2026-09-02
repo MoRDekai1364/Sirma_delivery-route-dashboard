@@ -29,6 +29,13 @@ class Order(Base):
         return self.pickup_depot.y if self.pickup_depot else None
 
 
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+
+    key = Column(String, primary_key=True, index=True)
+    value = Column(String, nullable=False)
+
+
 class Depot(Base):
     __tablename__ = "depots"
 

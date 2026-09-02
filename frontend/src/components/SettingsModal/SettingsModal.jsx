@@ -1,6 +1,7 @@
 import React from "react";
 
-function SettingsModal({ mode, onModeChange, onClose }) {
+function SettingsModal({ mode, onModeChange, appSettings, onSettingsChange, onClose }) {
+  const seedOnStartup = appSettings?.seed_on_startup === "true";
   return (
     <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/40">
       <div className="w-[420px] max-w-[90vw] rounded-lg bg-white dark:bg-gray-800 shadow-xl p-5">
@@ -41,6 +42,25 @@ function SettingsModal({ mode, onModeChange, onClose }) {
             <div className="text-sm font-medium text-gray-800 dark:text-gray-100">Advanced</div>
             <div className="text-xs text-gray-500 dark:text-gray-400">
               All sections visible at once. Best for experienced users.
+            </div>
+          </div>
+        </label>
+
+        <div className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+          Startup
+        </div>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 dark:border-gray-700 p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <input
+            type="checkbox"
+            checked={seedOnStartup}
+            onChange={(e) => onSettingsChange && onSettingsChange({ seed_on_startup: e.target.checked ? "true" : "false" })}
+            className="mt-1"
+          />
+          <div>
+            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">Load sample data on startup</div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">
+              Populates the dashboard with demo orders, vehicles, and depots when the backend starts, if the database is empty.
             </div>
           </div>
         </label>

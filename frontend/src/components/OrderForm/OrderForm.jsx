@@ -11,6 +11,7 @@ function OrderForm({ onOrderCreated, pickActive, pickedPoint, onStartPick, onPic
   const [importResult, setImportResult] = useState(null);
   const [depots, setDepots] = useState([]);
   const [pickupDepotId, setPickupDepotId] = useState("");
+  const [showAdvancedLocation, setShowAdvancedLocation] = useState(false);
 
   useEffect(() => {
     if (pickedPoint) {
@@ -81,8 +82,14 @@ function OrderForm({ onOrderCreated, pickActive, pickedPoint, onStartPick, onPic
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitting(true);
     setError(null);
+
+    if (x === "" || y === "") {
+      setError("Set a location first — pick it on the map or enter coordinates manually.");
+      return;
+    }
+
+    setSubmitting(true);
 
     try {
       const response = await fetch("/api/orders/", {
@@ -128,24 +135,36 @@ function OrderForm({ onOrderCreated, pickActive, pickedPoint, onStartPick, onPic
         {pickActive ? "Click map…" : "📍 Pick location on map"}
       </button>
 
-      <div className="grid grid-cols-2 gap-2">
-        <input
-          type="number"
-          placeholder="X (0-100)"
-          value={x}
-          onChange={(e) => setX(e.target.value)}
-          required
-          className={inputClass}
-        />
-        <input
-          type="number"
-          placeholder="Y (0-100)"
-          value={y}
-          onChange={(e) => setY(e.target.value)}
-          required
-          className={inputClass}
-        />
+      <div className="text-xs text-gray-500 dark:text-gray-400">
+        {x !== "" && y !== "" ? `Location set (${x}, ${y})` : "No location set yet"}
       </div>
+
+      <button
+        type="button"
+        onClick={() => setShowAdvancedLocation((s) => !s)}
+        className="self-start text-xs text-blue-600 hover:underline"
+      >
+        {showAdvancedLocation ? "Hide manual coordinates" : "Enter coordinates manually"}
+      </button>
+
+      {showAdvancedLocation && (
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="number"
+            placeholder="X (0-100)"
+            value={x}
+            onChange={(e) => setX(e.target.value)}
+            className={inputClass}
+          />
+          <input
+            type="number"
+            placeholder="Y (0-100)"
+            value={y}
+            onChange={(e) => setY(e.target.value)}
+            className={inputClass}
+          />
+        </div>
+      )}
 
       <input
         type="number"
