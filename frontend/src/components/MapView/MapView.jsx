@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
+<<<<<<< Updated upstream
 import { MapContainer, TileLayer, Polyline, CircleMarker, Marker, Tooltip, useMapEvents } from "react-leaflet";
 import L from "leaflet";
+=======
+import { MapContainer, TileLayer, Polyline, CircleMarker, Tooltip, useMapEvents } from "react-leaflet";
+>>>>>>> Stashed changes
 import "leaflet/dist/leaflet.css";
 import { BULGARIA_MAP_BOUNDS, toLatLng, fromLatLng } from "../../utils/coords.js";
 
@@ -9,6 +13,7 @@ const VEHICLE_COLORS = [
   "#3C3489", "#085041", "#633806", "#791F1F",
 ];
 
+<<<<<<< Updated upstream
 const VEHICLE_SPEED_FACTOR = {
   tir: 0.6,
   van: 1.0,
@@ -19,6 +24,8 @@ const KM_PER_DEGREE = 111;
 const BASE_KM_PER_ANIMATED_SECOND = 0.05;
 const MIN_LOOP_DURATION = 2;
 
+=======
+>>>>>>> Stashed changes
 function MapClickHandler({ active, onPick }) {
   useMapEvents({
     click(e) {
@@ -26,6 +33,7 @@ function MapClickHandler({ active, onPick }) {
       const { x, y } = fromLatLng(e.latlng.lat, e.latlng.lng);
       onPick(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
     },
+<<<<<<< Updated upstream
   });
   return null;
 }
@@ -43,13 +51,17 @@ function getVehicleIcon(type, color) {
     className: "vehicle-car-icon",
     iconSize: [26, 26],
     iconAnchor: [13, 13],
+=======
+>>>>>>> Stashed changes
   });
+  return null;
 }
 
 function buildPath(depot, stops) {
   return [depot, ...stops, depot];
 }
 
+<<<<<<< Updated upstream
 function pathLength(points) {
   let total = 0;
   for (let i = 0; i < points.length - 1; i++) {
@@ -103,9 +115,12 @@ function stopThreshold(fullPath, pointIndex) {
 function MapView({ routes, allRoutes, vehicles, orders, pickMode, onMapPick, onStopComplete }) {
   const [tick, setTick] = useState(0);
   const [speed, setSpeed] = useState(1);
+=======
+function MapView({ routes, vehicles, orders, pickMode, onMapPick }) {
+>>>>>>> Stashed changes
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const frameRef = useRef();
   const containerRef = useRef();
+<<<<<<< Updated upstream
   const speedRef = useRef(speed);
   const triggeredStopsRef = useRef(new Set());
 
@@ -126,6 +141,8 @@ function MapView({ routes, allRoutes, vehicles, orders, pickMode, onMapPick, onS
     frameRef.current = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frameRef.current);
   }, []);
+=======
+>>>>>>> Stashed changes
 
   useEffect(() => {
     function handleFullscreenChange() {
@@ -196,6 +213,7 @@ function MapView({ routes, allRoutes, vehicles, orders, pickMode, onMapPick, onS
 
   return (
     <div ref={containerRef} style={{ position: "relative", width: "100%", height: "100%" }}>
+<<<<<<< Updated upstream
       <div style={{ position: "absolute", top: 10, right: 10, zIndex: 1000, display: "flex", gap: "8px", alignItems: "center", background: "rgba(255,255,255,0.9)", padding: "6px 10px", borderRadius: 8 }}>
         <span style={{ fontSize: 13 }}>Speed</span>
         <input
@@ -207,6 +225,9 @@ function MapView({ routes, allRoutes, vehicles, orders, pickMode, onMapPick, onS
           onChange={(e) => setSpeed(parseFloat(e.target.value))}
         />
         <span style={{ fontSize: 13, width: 32 }}>{speed}x</span>
+=======
+      <div style={{ position: "absolute", top: 70, right: 10, zIndex: 1000, display: "flex", gap: "8px", alignItems: "center", background: "rgba(255,255,255,0.9)", padding: "6px 10px", borderRadius: 8 }}>
+>>>>>>> Stashed changes
         <button type="button" onClick={toggleFullscreen}>
           {isFullscreen ? "Exit" : "Fullscreen"}
         </button>
@@ -232,7 +253,11 @@ function MapView({ routes, allRoutes, vehicles, orders, pickMode, onMapPick, onS
             <Tooltip>Order #{o.id}</Tooltip>
           </CircleMarker>
         ))}
+<<<<<<< Updated upstream
         {routes.map((route, idx) => {
+=======
+        {(routes || []).map((route, idx) => {
+>>>>>>> Stashed changes
           const vehicle = vehicleById[route.vehicle_id];
           if (!vehicle || route.stops.length === 0) return null;
 
@@ -258,6 +283,7 @@ function MapView({ routes, allRoutes, vehicles, orders, pickMode, onMapPick, onS
           const fullPath = route.geometry && route.geometry.length > 0
             ? route.geometry
             : buildPath(depot, stopPoints.map((s) => s.latlng));
+<<<<<<< Updated upstream
 
           const typeFactor = VEHICLE_SPEED_FACTOR[vehicle.vehicle_type] || 1.0;
           const pathKm = pathLength(fullPath) * KM_PER_DEGREE;
@@ -268,6 +294,8 @@ function MapView({ routes, allRoutes, vehicles, orders, pickMode, onMapPick, onS
           const t = (tick % loopDuration) / loopDuration;
           const vehiclePos = positionAlongPath(fullPath, t);
           const icon = getVehicleIcon(vehicle.vehicle_type, color);
+=======
+>>>>>>> Stashed changes
 
           return (
             <React.Fragment key={route.id}>
@@ -289,9 +317,6 @@ function MapView({ routes, allRoutes, vehicles, orders, pickMode, onMapPick, onS
                   <Tooltip>Stop {i + 1} — {s.label}</Tooltip>
                 </CircleMarker>
               ))}
-              <Marker position={vehiclePos} icon={icon}>
-                <Tooltip>{vehicle.name}</Tooltip>
-              </Marker>
             </React.Fragment>
           );
         })}

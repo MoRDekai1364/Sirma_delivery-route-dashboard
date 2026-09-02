@@ -174,11 +174,27 @@ def is_valid_branch_name(name):
     return result.returncode == 0
 
 def checkout_branch(branch):
+    status = run(["git", "status", "--porcelain"])
+    has_changes = bool(status.stdout.strip())
+    
+    if has_changes:
+        run(["git", "stash"])
+        
     local_branches = get_local_branches()
     if branch in local_branches:
         run(["git", "checkout", branch])
     else:
         run(["git", "checkout", "-b", branch])
+        
+    if has_changes:
+        pop_res = run(["git", "stash", "pop"], check=False)
+        if pop_res.returncode != 0:
+            conflict_status = run(["git", "diff", "--name-only", "--diff-filter=U"], check=False)
+            if conflict_status.stdout.strip():
+                logger.error("Conflicting files:")
+                for file in conflict_status.stdout.strip().splitlines():
+                    logger.error(f"  - {file}")
+            fail("Merge conflict during stash pop. Resolve manually in terminal before continuing.")
 
 def stage_and_commit(message):
     run(["git", "add", "-A"])

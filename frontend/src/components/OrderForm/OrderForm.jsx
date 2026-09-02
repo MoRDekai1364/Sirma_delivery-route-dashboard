@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
 
-function OrderForm({ onOrderCreated, pickActive, pickedPoint, onStartPick, onPickConsumed }) {
+function OrderForm({ onOrderCreated, pickActive, pickedPoint, onStartPick, onPickConsumed, onDraftChange }) {
   const [x, setX] = useState("");
   const [y, setY] = useState("");
   const [volume, setVolume] = useState("");
+  const [arrivalTime, setArrivalTime] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [importing, setImporting] = useState(false);
@@ -20,6 +21,12 @@ function OrderForm({ onOrderCreated, pickActive, pickedPoint, onStartPick, onPic
   }, [pickedPoint]);
 
   useEffect(() => {
+    if (onDraftChange) {
+      onDraftChange({ x, y, volume, arrivalTime, pickupDepotId });
+    }
+  }, [x, y, volume, arrivalTime, pickupDepotId]);
+
+  useEffect(() => {
     const loadDepots = async () => {
       try {
         const res = await fetch("/api/depots/");
@@ -30,6 +37,14 @@ function OrderForm({ onOrderCreated, pickActive, pickedPoint, onStartPick, onPic
     };
     loadDepots();
   }, []);
+
+  const resetForm = () => {
+    setX("");
+    setY("");
+    setVolume("");
+    setArrivalTime("");
+    setPickupDepotId("");
+  };
 
   const handleImport = async (e) => {
     const file = e.target.files[0];
@@ -77,6 +92,7 @@ function OrderForm({ onOrderCreated, pickActive, pickedPoint, onStartPick, onPic
           x: parseFloat(x),
           y: parseFloat(y),
           volume: parseFloat(volume),
+          time_window_end: arrivalTime || null,
           pickup_depot_id: pickupDepotId ? parseInt(pickupDepotId, 10) : null,
         }),
       });
@@ -86,10 +102,7 @@ function OrderForm({ onOrderCreated, pickActive, pickedPoint, onStartPick, onPic
       }
 
       const created = await response.json();
-      setX("");
-      setY("");
-      setVolume("");
-      setPickupDepotId("");
+      resetForm();
 
       if (onOrderCreated) onOrderCreated(created);
     } catch (err) {
@@ -99,70 +112,98 @@ function OrderForm({ onOrderCreated, pickActive, pickedPoint, onStartPick, onPic
     }
   };
 
+  const inputClass = "rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-2 py-1.5 text-sm text-gray-800 dark:text-gray-100";
+
   return (
-    <form onSubmit={handleSubmit} style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-2">
       <button
         type="button"
         onClick={onStartPick}
-        style={{ border: "1px solid #2563eb", color: pickActive ? "#fff" : "#2563eb", background: pickActive ? "#2563eb" : "transparent", padding: "6px 10px", borderRadius: "4px" }}
+        className={`rounded border px-3 py-1.5 text-sm font-medium transition ${
+          pickActive
+            ? "border-blue-600 bg-blue-600 text-white"
+            : "border-blue-600 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20"
+        }`}
       >
-        {pickActive ? "Click map…" : "📍 Pick on map"}
+        {pickActive ? "Click map…" : "📍 Pick location on map"}
       </button>
-      <input
-        type="number"
-        placeholder="Horizontal pos (0-100)"
-        value={x}
-        onChange={(e) => setX(e.target.value)}
-        required
-        style={{ width: "150px" }}
-      />
-      <input
-        type="number"
-        placeholder="Vertical pos (0-100)"
-        value={y}
-        onChange={(e) => setY(e.target.value)}
-        required
-        style={{ width: "150px" }}
-      />
+
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          type="number"
+          placeholder="X (0-100)"
+          value={x}
+          onChange={(e) => setX(e.target.value)}
+          required
+          className={inputClass}
+        />
+        <input
+          type="number"
+          placeholder="Y (0-100)"
+          value={y}
+          onChange={(e) => setY(e.target.value)}
+          required
+          className={inputClass}
+        />
+      </div>
+
       <input
         type="number"
         placeholder="Volume"
         value={volume}
         onChange={(e) => setVolume(e.target.value)}
         required
-        style={{ width: "100px" }}
+        className={inputClass}
       />
+
+      <div>
+        <label className="mb-1 block text-xs text-gray-400 dark:text-gray-500">Desired arrival time (optional)</label>
+        <input
+          type="time"
+          value={arrivalTime}
+          onChange={(e) => setArrivalTime(e.target.value)}
+          className={`w-full ${inputClass}`}
+        />
+      </div>
+
       <select
         value={pickupDepotId}
         onChange={(e) => setPickupDepotId(e.target.value)}
-        style={{ width: "160px" }}
+        className={inputClass}
       >
         <option value="">No pickup (direct delivery)</option>
         {depots.map((d) => (
           <option key={d.id} value={d.id}>Pickup: {d.name}</option>
         ))}
       </select>
-      <button type="submit" disabled={submitting}>
+
+      <button
+        type="submit"
+        disabled={submitting}
+        className="rounded bg-gray-800 dark:bg-gray-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 dark:hover:bg-gray-500 disabled:opacity-60"
+      >
         {submitting ? "Adding..." : "Add Order"}
       </button>
-      <label style={{ cursor: "pointer" }}>
+
+      <label className="cursor-pointer">
         <input
           type="file"
           accept=".csv"
           onChange={handleImport}
           disabled={importing}
-          style={{ display: "none" }}
+          className="hidden"
         />
-        <span style={{ border: "1px solid #ccc", padding: "6px 10px", borderRadius: "4px" }}>
+        <span className="block rounded border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-center text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
           {importing ? "Importing..." : "Import CSV"}
         </span>
       </label>
+
       {importResult && (
-        <span style={{ fontSize: "13px" }}>
+        <span className="text-xs text-gray-500 dark:text-gray-400">
           Imported {importResult.created}, rejected {importResult.rejected.length}
         </span>
       )}
-      {error && <span style={{ color: "red", fontSize: "13px" }}>{error}</span>}
+      {error && <span className="text-xs text-red-500">{error}</span>}
     </form>
   );
 }

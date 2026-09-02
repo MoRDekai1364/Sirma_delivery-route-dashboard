@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
+from datetime import datetime
 
 from database import get_db
 import models
@@ -8,8 +9,58 @@ import schemas
 from services.assignment import assign_orders_to_vehicles
 from services.distance import euclidean_distance
 from services.routing import build_vehicle_route, route_distance, get_route_geometry
-from services.time_windows import enforce_time_windows
+from services.time_windows import enforce_time_windows, compute_stop_arrivals
 from services.vehicle_types import VEHICLE_CHARACTERISTICS
+
+
+def _build_order_variants(db, active_vehicles, vehicle_orders_by_id, committed_by_order, unserved_orders):
+    order_variants = []
+    unserved_ids = {o.id for o in unserved_orders}
+    target_order_ids = set(committed_by_order.keys()) | unserved_ids
+
+    for order_id in target_order_ids:
+        order = db.query(models.Order).filter(models.Order.id == order_id).first()
+        if not order or not order.time_window_end:
+            continue
+
+        committed = committed_by_order.get(order_id)
+        candidates = []
+        for vehicle in active_vehicles:
+            existing_orders = [o for o in vehicle_orders_by_id.get(vehicle.id, []) if o.id != order_id]
+            projected_load = sum(o.volume for o in existing_orders) + order.volume
+            if projected_load > vehicle.capacity:
+                continue
+
+            depot = (vehicle.depot_x, vehicle.depot_y)
+            characteristics = VEHICLE_CHARACTERISTICS.get(vehicle.vehicle_type, VEHICLE_CHARACTERISTICS["van"])
+            trial_orders = existing_orders + [order]
+
+            ordered_stops, total_distance = build_vehicle_route(depot, trial_orders, vehicle.vehicle_type)
+            arrivals = compute_stop_arrivals(depot, ordered_stops, vehicle.work_start, characteristics["speed_multiplier"])
+            predicted_arrival = arrivals.get(order.id)
+            if predicted_arrival is None:
+                continue
+
+            target_dt = datetime.combine(predicted_arrival.date(), order.time_window_end)
+            diff_minutes = abs((predicted_arrival - target_dt).total_seconds()) / 60.0
+
+            candidates.append(schemas.RouteVariantOut(
+                vehicle_id=vehicle.id,
+                vehicle_name=vehicle.name,
+                predicted_arrival=predicted_arrival.time(),
+                target_diff_minutes=round(diff_minutes, 1),
+                total_distance=round(total_distance, 2),
+                distance_delta=round(total_distance - committed["total_distance"], 2) if committed else None,
+            ))
+
+        candidates.sort(key=lambda c: c.target_diff_minutes)
+        order_variants.append(schemas.OrderRouteVariants(
+            order_id=order_id,
+            unserved=order_id in unserved_ids,
+            variants=candidates[:3],
+        ))
+
+    return order_variants
 
 router = APIRouter(prefix="/routes", tags=["routes"])
 
@@ -19,7 +70,7 @@ def list_routes(db: Session = Depends(get_db)):
     return db.query(models.Route).order_by(models.Route.created_at.desc()).all()
 
 
-@router.post("/plan", response_model=List[schemas.RouteOut])
+@router.post("/plan", response_model=schemas.PlanResult)
 def plan_routes(db: Session = Depends(get_db)):
     pending_orders = db.query(models.Order).filter(
         models.Order.status.in_(["pending", "unserved"])
@@ -29,9 +80,12 @@ def plan_routes(db: Session = Depends(get_db)):
     assignments, unserved = assign_orders_to_vehicles(pending_orders, active_vehicles)
 
     result_routes = []
+    committed_by_order = {}
+    vehicle_orders_by_id = {}
 
     for vehicle in active_vehicles:
         vehicle_orders = assignments.get(vehicle.id, [])
+        vehicle_orders_by_id[vehicle.id] = vehicle_orders
         depot = (vehicle.depot_x, vehicle.depot_y)
         characteristics = VEHICLE_CHARACTERISTICS.get(vehicle.vehicle_type, VEHICLE_CHARACTERISTICS["van"])
 
@@ -62,6 +116,10 @@ def plan_routes(db: Session = Depends(get_db)):
             )
             db.add(db_stop)
             stop["order"].status = "assigned"
+            committed_by_order[stop["order"].id] = {
+                "vehicle": vehicle,
+                "total_distance": total_distance,
+            }
 
         db_route.geometry = get_route_geometry(depot, ordered_stops)
         result_routes.append(db_route)
@@ -73,7 +131,9 @@ def plan_routes(db: Session = Depends(get_db)):
     for route in result_routes:
         db.refresh(route)
 
-    return result_routes
+    order_variants = _build_order_variants(db, active_vehicles, vehicle_orders_by_id, committed_by_order, unserved)
+
+    return schemas.PlanResult(routes=result_routes, order_variants=order_variants)
 
 
 @router.post("/urgent-order", response_model=schemas.RouteOut)

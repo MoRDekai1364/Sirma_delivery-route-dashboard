@@ -1,0 +1,52 @@
+import React from "react";
+
+function SettingsModal({ mode, onModeChange, onClose }) {
+  return (
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/40">
+      <div className="w-[420px] max-w-[90vw] rounded-lg bg-white dark:bg-gray-800 shadow-xl p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">Settings</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">✕</button>
+        </div>
+
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+          Interface Mode
+        </div>
+
+        <label className="mb-2 flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 dark:border-gray-700 p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <input
+            type="radio"
+            name="mode"
+            checked={mode === "simplified"}
+            onChange={() => onModeChange("simplified")}
+            className="mt-1"
+          />
+          <div>
+            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">Simplified</div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">
+              Guided step-by-step workflow. Best for first-time use.
+            </div>
+          </div>
+        </label>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 dark:border-gray-700 p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50">
+          <input
+            type="radio"
+            name="mode"
+            checked={mode === "advanced"}
+            onChange={() => onModeChange("advanced")}
+            className="mt-1"
+          />
+          <div>
+            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">Advanced</div>
+            <div className="text-xs text-gray-500 dark:text-gray-400">
+              All sections visible at once. Best for experienced users.
+            </div>
+          </div>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export default SettingsModal;

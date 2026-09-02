@@ -94,3 +94,23 @@ class RouteOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class RouteVariantOut(BaseModel):
+    vehicle_id: int
+    vehicle_name: str
+    predicted_arrival: time
+    target_diff_minutes: float
+    total_distance: float
+    distance_delta: Optional[float] = None
+
+
+class OrderRouteVariants(BaseModel):
+    order_id: int
+    unserved: bool = False
+    variants: List[RouteVariantOut] = []
+
+
+class PlanResult(BaseModel):
+    routes: List[RouteOut]
+    order_variants: List[OrderRouteVariants] = []
