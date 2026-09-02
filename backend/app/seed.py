@@ -7,6 +7,7 @@ from datetime import datetime
 
 from database import SessionLocal, Base, engine
 import models
+from services.vehicle_types import VEHICLE_CHARACTERISTICS
 
 ORDER_COUNT = 40
 VEHICLE_COUNT = 4
@@ -89,7 +90,7 @@ def seed_orders(db, count):
             order = models.Order(
                 x=random.randint(0, MAP_SIZE // GRID_STEP) * GRID_STEP,
                 y=random.randint(0, MAP_SIZE // GRID_STEP) * GRID_STEP,
-                volume=round(random.uniform(1, 20), 2),
+                volume=round(random.uniform(20, 900), 2),
                 status="pending",
             )
             db.add(order)
@@ -108,12 +109,18 @@ def seed_vehicles(db, count):
     logger.info(f"Seeding {count} vehicles")
     vehicles = []
     depots = db.query(models.Depot).all()
+    types = ["small_car", "small_van", "large_van", "tir"]
     try:
         for i in range(count):
             depot = random.choice(depots) if depots else None
+            v_type = types[i % len(types)]
             vehicle = models.Vehicle(
                 name=f"Vehicle-{i + 1}",
-                capacity=round(random.uniform(50, 150), 2),
+                vehicle_type=v_type,
+                capacity=round(random.uniform(
+                    VEHICLE_CHARACTERISTICS[v_type]["capacity_min_kg"],
+                    VEHICLE_CHARACTERISTICS[v_type]["capacity_max_kg"],
+                ), 2),
                 depot_x=depot.x if depot else random.randint(0, MAP_SIZE // GRID_STEP) * GRID_STEP,
                 depot_y=depot.y if depot else random.randint(0, MAP_SIZE // GRID_STEP) * GRID_STEP,
                 active=True,

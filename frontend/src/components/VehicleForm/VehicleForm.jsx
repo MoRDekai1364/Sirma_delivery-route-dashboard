@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 
 const VEHICLE_TYPES = [
   { value: "tir", label: "TIR" },
-  { value: "van", label: "Van" },
+  { value: "large_van", label: "Medium/Large Van" },
+  { value: "small_van", label: "Small Van" },
   { value: "small_car", label: "Small Car" },
 ];
 
@@ -11,7 +12,7 @@ function VehicleForm({ onVehicleCreated, pickActive, pickedPoint, onStartPick, o
   const [capacity, setCapacity] = useState("");
   const [depotId, setDepotId] = useState("");
   const [depots, setDepots] = useState([]);
-  const [vehicleType, setVehicleType] = useState("van");
+  const [vehicleType, setVehicleType] = useState("small_van");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [pendingPoint, setPendingPoint] = useState(null);
@@ -102,7 +103,7 @@ function VehicleForm({ onVehicleCreated, pickActive, pickedPoint, onStartPick, o
       const created = await response.json();
       setName("");
       setCapacity("");
-      setVehicleType("van");
+      setVehicleType("small_van");
 
       if (onVehicleCreated) onVehicleCreated(created);
     } catch (err) {

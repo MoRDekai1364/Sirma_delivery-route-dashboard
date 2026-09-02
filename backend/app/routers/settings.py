@@ -10,6 +10,7 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 DEFAULTS = {
     "seed_on_startup": "false",
+    "geocode_mode": "auto",
 }
 
 

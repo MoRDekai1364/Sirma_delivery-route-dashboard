@@ -45,6 +45,15 @@ class Depot(Base):
     y = Column(Float, nullable=False)
 
 
+class Fleet(Base):
+    __tablename__ = "fleets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+
+    vehicles = relationship("Vehicle", back_populates="fleet")
+
+
 class Vehicle(Base):
     __tablename__ = "vehicles"
 
@@ -56,9 +65,27 @@ class Vehicle(Base):
     work_start = Column(Time, nullable=True)
     work_end = Column(Time, nullable=True)
     active = Column(Boolean, default=True)
-    vehicle_type = Column(String, default="van")
+    vehicle_type = Column(String, default="small_van")
+    fleet_id = Column(Integer, ForeignKey("fleets.id"), nullable=True)
 
     routes = relationship("Route", back_populates="vehicle")
+    fleet = relationship("Fleet", back_populates="vehicles")
+
+
+class AvoidZone(Base):
+    __tablename__ = "avoid_zones"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=True)
+    shape = Column(String, nullable=False)
+    cx = Column(Float, nullable=True)
+    cy = Column(Float, nullable=True)
+    radius = Column(Float, nullable=True)
+    x_min = Column(Float, nullable=True)
+    y_min = Column(Float, nullable=True)
+    x_max = Column(Float, nullable=True)
+    y_max = Column(Float, nullable=True)
+    active = Column(Boolean, default=True)
 
 
 class Route(Base):

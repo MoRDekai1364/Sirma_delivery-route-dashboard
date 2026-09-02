@@ -35,7 +35,8 @@ class VehicleBase(BaseModel):
     work_start: Optional[time] = None
     work_end: Optional[time] = None
     active: bool = True
-    vehicle_type: str = "van"
+    vehicle_type: str = "small_van"
+    fleet_id: Optional[int] = None
 
 
 class VehicleCreate(VehicleBase):
@@ -43,6 +44,46 @@ class VehicleCreate(VehicleBase):
 
 
 class VehicleOut(VehicleBase):
+    id: int
+
+    class Config:
+        from_attributes = True
+
+
+class FleetBase(BaseModel):
+    name: str
+
+
+class FleetCreate(FleetBase):
+    pass
+
+
+class FleetOut(FleetBase):
+    id: int
+    vehicles: List[VehicleOut] = []
+
+    class Config:
+        from_attributes = True
+
+
+class AvoidZoneBase(BaseModel):
+    name: Optional[str] = None
+    shape: str
+    cx: Optional[float] = None
+    cy: Optional[float] = None
+    radius: Optional[float] = None
+    x_min: Optional[float] = None
+    y_min: Optional[float] = None
+    x_max: Optional[float] = None
+    y_max: Optional[float] = None
+    active: bool = True
+
+
+class AvoidZoneCreate(AvoidZoneBase):
+    pass
+
+
+class AvoidZoneOut(AvoidZoneBase):
     id: int
 
     class Config:

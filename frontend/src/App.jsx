@@ -416,7 +416,7 @@ function App() {
         {/* Live order summary — right side, only while adding an order in step 1 (simplified) or Orders section (advanced) */}
         {((isSimplified && activeStep === 1) || !isSimplified) && orderDraft && (
           <div className="absolute top-20 right-4 z-[999]">
-            <OrderSummaryPanel draft={orderDraft} vehicles={vehicles} />
+            <OrderSummaryPanel draft={orderDraft} vehicles={vehicles} geocodeMode={appSettings.geocode_mode} />
           </div>
         )}
 

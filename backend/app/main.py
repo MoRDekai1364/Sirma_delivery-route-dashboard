@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from database import Base, engine, SessionLocal
-from routers import orders, vehicles, routes, depots, settings
+from routers import orders, vehicles, routes, depots, settings, fleets, avoid_zones
 import models
 import seed as seed_module
 
@@ -25,6 +25,8 @@ app.include_router(vehicles.router)
 app.include_router(routes.router)
 app.include_router(depots.router)
 app.include_router(settings.router)
+app.include_router(fleets.router)
+app.include_router(avoid_zones.router)
 
     
 @app.get("/")
@@ -32,9 +34,9 @@ def root():
     return {"status": "ok"}
 
 
-@app.on_event("startup")
-def open_browser():
-    threading.Timer(1.5, lambda: webbrowser.open("http://localhost:8000/docs")).start()
+#@app.on_event("startup")
+#def open_browser():
+#    threading.Timer(1.5, lambda: webbrowser.open("http://localhost:8000/docs")).start()
 @app.on_event("startup")
 def maybe_seed():
     db = SessionLocal()

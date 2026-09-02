@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
+import { resolvePlaceName } from "../../utils/geocode.js";
 
 function Field({ label, value, valid, hint }) {
   return (
@@ -11,10 +12,26 @@ function Field({ label, value, valid, hint }) {
   );
 }
 
-function OrderSummaryPanel({ draft, vehicles }) {
+function OrderSummaryPanel({ draft, vehicles, geocodeMode }) {
+  const hasLocation = !!draft && draft.x !== "" && draft.y !== "";
+  const [placeName, setPlaceName] = useState(null);
+
+  useEffect(() => {
+    if (!hasLocation) {
+      setPlaceName(null);
+      return;
+    }
+    let cancelled = false;
+    resolvePlaceName(parseFloat(draft.x), parseFloat(draft.y), geocodeMode || "auto").then((name) => {
+      if (!cancelled) setPlaceName(name);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasLocation, draft?.x, draft?.y, geocodeMode]);
+
   if (!draft) return null;
 
-  const hasLocation = draft.x !== "" && draft.y !== "";
   const hasVolume = draft.volume !== "" && parseFloat(draft.volume) > 0;
 
   const maxCapacity = vehicles && vehicles.length > 0
@@ -35,10 +52,16 @@ function OrderSummaryPanel({ draft, vehicles }) {
 
       <Field
         label="Location"
-        value={hasLocation ? `x=${draft.x}, y=${draft.y}` : null}
+        value={hasLocation ? (placeName || "Resolving…") : null}
         valid={hasLocation}
         hint="Not set"
       />
+      {hasLocation && (
+        <div className="flex items-center justify-between py-1">
+          <span className="text-[10px] text-gray-400 dark:text-gray-500">Coordinates</span>
+          <span className="text-[10px] text-gray-400 dark:text-gray-500">x={draft.x}, y={draft.y}</span>
+        </div>
+      )}
       <Field
         label="Volume"
         value={hasVolume ? draft.volume : null}
